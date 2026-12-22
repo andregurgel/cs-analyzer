@@ -6,7 +6,7 @@ from . import aim, duels, mistakes, positions, replay, utility
 from .parse import MatchData, parse
 
 # Aumente ao mudar qualquer métrica: as partidas são reprocessadas na próxima abertura.
-VERSION = 5
+VERSION = 6
 
 
 def _players(match: MatchData) -> list[dict]:

@@ -155,7 +155,7 @@ export function ToggleField(props: {
         onValueChange={(v) => v && props.onChange(v)}
       >
         {props.options.map(([value, label]) => (
-          <ToggleGroupItem key={value} value={value} className="px-3!">
+          <ToggleGroupItem key={value} value={value} className="px-2! sm:px-3!">
             {label}
           </ToggleGroupItem>
         ))}

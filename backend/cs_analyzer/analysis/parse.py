@@ -16,6 +16,8 @@ MODES = {11: "premier", 12: "competitive", 7: "wingman"}
 
 REPLAY_STEP = 8  # ticks entre posições do replay; o navegador interpola
 REPLAY_BEFORE, REPLAY_AFTER = 3, 5  # segundos antes do fim da compra e depois do fim da rodada
+THROW_TICKS = 64  # até onde procurar o chão antes de um arremesso com pulo
+MOVING_SPEED = 40  # unidades por segundo; abaixo disso é só o resto de um passo
 
 
 @dataclass
@@ -128,22 +130,70 @@ def _frames(demo: Demo, windows: dict[int, tuple[int, int]]) -> dict[int, dict[i
     return frames
 
 
-def _nades(df: pl.DataFrame) -> list[dict]:
+def _describe_throw(first: dict, second: dict, states: dict, rate: float) -> dict | None:
+    """Como a granada foi jogada: posição, mira, botão, movimento e pulo.
+
+    A posição é a do chão antes do pulo. O botão sai da velocidade com que ela deixa a mão, sem o
+    impulso do jogador: cerca de 675 (esquerdo), 440 (os dois) e 205 (direito) unidades por segundo.
+    """
+    tick, who = first["start_tick"], first["thrower_steamid"]
+    now = states.get((tick, who))
+    seconds = (second["tick"] - first["tick"]) / rate
+    if not now or seconds <= 0 or any(p[c] is None for p in (first, second) for c in "xyz"):
+        return None
+    body = [now[f"velocity_{c}"] or 0 for c in "xyz"]
+    speed = math.dist([(second[c] - first[c]) / seconds for c in "xyz"], [1.25 * v for v in body])
+    moving = math.hypot(*body[:2])
+    ground = now
+    if now["is_jumping"]:
+        before = (states.get((t, who)) for t in range(tick - 1, tick - THROW_TICKS - 1, -1))
+        ground = next((s for s in before if s and not s["is_jumping"]), now)
+    direction = ""
+    if moving >= MOVING_SPEED:
+        turn = math.degrees(math.atan2(body[1], body[0])) - now["yaw"]
+        direction = ("W", "WA", "A", "SA", "S", "SD", "D", "WD")[round(turn / 45) % 8]
+    movement = "crouch" if ground["is_crouched"] else "stand"
+    if direction and movement == "stand":
+        movement = "walk" if now["is_walking"] else "run"
+    return {
+        **{c: round(ground[c], 2) for c in "xyz"},
+        "pitch": round(now["pitch"], 2), "yaw": round(now["yaw"], 2),
+        "button": "left" if speed > 555 else "both" if speed > 320 else "right",
+        "movement": movement, "direction": direction, "jump": bool(now["is_jumping"]),
+    }  # fmt: skip
+
+
+def _throws(demo: Demo, df: pl.DataFrame, rate: float) -> dict[tuple, dict | None]:
+    start: dict[tuple, list[dict]] = {}
+    for n in df.filter(pl.col("tick") - pl.col("start_tick") < 8).iter_rows(named=True):
+        start.setdefault((n["entity_id"], n["entity_serial"], n["start_tick"]), []).append(n)
+    ticks = {t for k in start for t in range(k[2] - THROW_TICKS, k[2] + 1)}
+    cols = ["tick", "steamid", "x", "y", "z", "velocity_x", "velocity_y", "velocity_z", "pitch", "yaw"]
+    cols += ["is_jumping", "is_crouched", "is_walking"]
+    snaps = demo.snapshots(ticks=sorted(ticks)).filter(pl.col("x").is_not_null()).select(cols)
+    states = {(s["tick"], s["steamid"]): s for s in snaps.iter_rows(named=True)}
+    return {k: _describe_throw(p[0], p[1], states, rate) for k, p in start.items() if len(p) > 1}
+
+
+def _nades(demo: Demo, rate: float) -> list[dict]:
     """Trajetória de cada granada, do arremesso até estourar ou parar."""
     entity = ["entity_id", "entity_serial"]
     age = pl.col("tick") - pl.col("start_tick")
-    df = df.sort("tick").filter(
+    df = demo.grenades.sort("tick")
+    throws = _throws(demo, df, rate)
+    df = df.filter(
         (age % REPLAY_STEP == 0) | (pl.col("tick") == pl.col("tick").max().over(entity))
     )
     out: dict[tuple, dict] = {}
     for n in df.iter_rows(named=True):
         if n["x"] is None:
             continue
+        key = (n["entity_id"], n["entity_serial"], n["start_tick"])
         nade = out.setdefault(
-            (n["entity_id"], n["entity_serial"], n["start_tick"]),
+            key,
             {
                 "type": n["type"], "side": SIDES.get(n["thrower_side"]),
-                "thrower": n["thrower_steamid"], "path": [],
+                "thrower": n["thrower_steamid"], "path": [], "throw": throws.get(key),
             },  # fmt: skip
         )
         nade["path"].append([n["tick"], round(n["x"]), round(n["y"]), round(n["z"])])
@@ -230,7 +280,7 @@ def parse(path: str) -> MatchData:
         ratings=ratings,
         windows=windows,
         frames=_frames(demo, windows),
-        nades=_nades(demo.grenades),
+        nades=_nades(demo, rate),
         smokes=demo.smokes.filter(pl.col("x").is_not_null()).to_dicts(),
         fires=demo.fires.filter(pl.col("x").is_not_null()).to_dicts(),
         bomb=demo.bomb.sort("tick").to_dicts(),

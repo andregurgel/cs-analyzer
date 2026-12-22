@@ -75,6 +75,31 @@ CREATE TABLE IF NOT EXISTS goals (
     steamid INTEGER NOT NULL, kind TEXT NOT NULL, max INTEGER NOT NULL, created_at INTEGER NOT NULL,
     PRIMARY KEY (steamid, kind)
 );
+-- Acervo pessoal de granadas. `path`: trajetória [[x, y, z], ...], se veio de uma partida.
+CREATE TABLE IF NOT EXISTS lineups (
+    id INTEGER PRIMARY KEY, uid TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL,
+    map TEXT NOT NULL, side TEXT, type TEXT NOT NULL, name TEXT NOT NULL, origin TEXT,
+    button TEXT, movement TEXT, direction TEXT, jump INTEGER, detail TEXT, notes TEXT,
+    link TEXT, video_start INTEGER, command TEXT, path TEXT,
+    from_mark TEXT, to_mark TEXT,  -- pontos marcados no mapa: {"x", "y", "level"}
+    status TEXT, favorite INTEGER, tested_at INTEGER
+);
+CREATE TABLE IF NOT EXISTS lineup_photos (
+    lineup_id INTEGER NOT NULL REFERENCES lineups(id) ON DELETE CASCADE,
+    kind TEXT NOT NULL, at INTEGER NOT NULL, mime TEXT NOT NULL, data BLOB NOT NULL,
+    PRIMARY KEY (lineup_id, kind)
+);
+CREATE TABLE IF NOT EXISTS executions (
+    id INTEGER PRIMARY KEY, uid TEXT NOT NULL UNIQUE, created_at INTEGER NOT NULL,
+    map TEXT NOT NULL, side TEXT, name TEXT NOT NULL, notes TEXT, favorite INTEGER
+);
+CREATE TABLE IF NOT EXISTS execution_steps (
+    execution_id INTEGER NOT NULL REFERENCES executions(id) ON DELETE CASCADE,
+    position INTEGER NOT NULL,
+    lineup_id INTEGER NOT NULL REFERENCES lineups(id) ON DELETE CASCADE,
+    note TEXT,
+    PRIMARY KEY (execution_id, position)
+);
 CREATE INDEX IF NOT EXISTS mistakes_player ON mistakes(steamid, match_id);
 CREATE INDEX IF NOT EXISTS kills_match ON kills(match_id);
 """
@@ -97,6 +122,10 @@ def init() -> None:
     with connect() as con:
         con.execute("PRAGMA journal_mode = WAL")
         con.executescript(SCHEMA)
+        # Bancos criados antes das marcas no mapa.
+        known = {r["name"] for r in con.execute("PRAGMA table_info(lineups)")}
+        for column in {"from_mark", "to_mark"} - known:
+            con.execute(f"ALTER TABLE lineups ADD COLUMN {column} TEXT")
 
 
 def get_setting(key: str) -> str | None:

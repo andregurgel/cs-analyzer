@@ -11,6 +11,7 @@ import { TooltipProvider } from '@/components/ui/tooltip';
 import { get, post, send, type Status } from '@/lib/api';
 import { plural } from '@/lib/format';
 import { cn } from '@/lib/utils';
+import { Grenades } from '@/pages/grenades';
 import { Maps } from '@/pages/maps';
 import { MatchPage } from '@/pages/match';
 import { Matches } from '@/pages/matches';
@@ -40,6 +41,7 @@ const PAGES = [
   ['', 'Partidas'],
   ['evolucao', 'Evolução'],
   ['mapas', 'Mapas'],
+  ['granadas', 'Granadas'],
   ['novidades', 'Novidades'],
 ];
 
@@ -120,7 +122,7 @@ function App() {
             <Crosshair className="size-5 text-kill" aria-hidden="true" />
             CS Analyzer
           </a>
-          <nav aria-label="Principal" className="order-last flex w-full gap-1 sm:order-none sm:w-auto">
+          <nav aria-label="Principal" className="order-last flex w-full gap-1 overflow-x-auto md:order-none md:w-auto">
             {PAGES.map(([path, label]) => {
               const current = page === path || (path === '' && page === 'partida');
               return (
@@ -142,7 +144,7 @@ function App() {
             })}
           </nav>
           <div className="ml-auto flex items-center gap-2">
-            <span className="hidden text-sm text-muted-foreground tabular-nums md:inline" role="status">
+            <span className="hidden text-sm text-muted-foreground tabular-nums lg:inline" role="status">
               {progress || status?.name}
             </span>
             <Button asChild variant="ghost" size="icon" className={cn(page === 'config' && 'bg-muted')}>
@@ -201,6 +203,8 @@ function App() {
           </Suspense>
         ) : page === 'mapas' ? (
           <Maps version={version} picked={id} />
+        ) : page === 'granadas' ? (
+          <Grenades path={[id, round, tick]} />
         ) : page === 'novidades' ? (
           <News {...updates} />
         ) : page === 'config' ? (

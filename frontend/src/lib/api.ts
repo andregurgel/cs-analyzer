@@ -165,6 +165,59 @@ type Track = (number | null)[];
 type Area = { start: number; end: number; x: number; y: number; z: number };
 
 /** Uma rodada vista de cima. Jogadores são citados pelo índice em `players`; tempos, em ticks. */
+export type PhotoKind = 'stand' | 'aim' | 'result';
+
+export interface Mark {
+  x: number;
+  y: number;
+  level: 'upper' | 'lower';
+}
+
+export interface LineupBody {
+  map: string;
+  side: Side | '';
+  type: 'smoke' | 'flashbang' | 'he' | 'molotov' | 'decoy';
+  name: string;
+  origin: string;
+  button: 'left' | 'right' | 'both';
+  movement: 'stand' | 'crouch' | 'walk' | 'run';
+  direction: '' | 'W' | 'A' | 'S' | 'D' | 'WA' | 'WD' | 'SA' | 'SD';
+  jump: boolean;
+  detail: string;
+  notes: string;
+  link: string;
+  video_start: number;
+  command: string;
+  from_mark: Mark | null;
+  to_mark: Mark | null;
+  status: 'learn' | 'ready' | 'broken';
+  favorite: boolean;
+}
+
+export interface Lineup extends LineupBody {
+  id: number;
+  tested_at: number | null;
+  start: [x: number, y: number, z: number] | null;
+  path: [x: number, y: number, z: number][] | null;
+  /** Valor: quando o print foi salvo, para o navegador não usar o antigo. */
+  photos: Partial<Record<PhotoKind, number>>;
+}
+
+export interface Execution {
+  id: number;
+  map: string;
+  side: Side | '';
+  name: string;
+  notes: string;
+  favorite: boolean;
+  steps: { lineup: number; note: string }[];
+}
+
+export interface Collection {
+  lineups: Lineup[];
+  executions: Execution[];
+}
+
 export interface Replay {
   num: number;
   rate: number;
@@ -196,7 +249,13 @@ export interface Replay {
   }[];
   shots: [tick: number, player: number, x: number, y: number, yaw: number][];
   blinds: [player: number, from: number, to: number][];
-  nades: { type: string; side: Side | null; path: [tick: number, x: number, y: number, z: number][] }[];
+  nades: {
+    type: string;
+    side: Side | null;
+    path: [tick: number, x: number, y: number, z: number][];
+    thrower: number | null;
+    throw?: (Pick<Lineup, 'button' | 'movement' | 'direction' | 'jump'> & { pitch: number; yaw: number }) | null;
+  }[];
   smokes: Area[];
   fires: Area[];
   bomb: {
@@ -373,7 +432,8 @@ async function request<T>(path: string, init?: RequestInit): Promise<T> {
   }
   const body = await response.json().catch(() => null);
   if (!response.ok) {
-    throw new Error(typeof body?.detail === 'string' ? body.detail : `Erro ${response.status}`);
+    const detail = Array.isArray(body?.detail) ? body.detail[0]?.msg?.replace('Value error, ', '') : body?.detail;
+    throw new Error(typeof detail === 'string' ? detail : `Erro ${response.status}`);
   }
   return body as T;
 }
@@ -386,6 +446,8 @@ export const send = <T = null>(method: string, path: string, body?: unknown) =>
     body: body === undefined ? undefined : JSON.stringify(body),
   });
 export const post = (path: string) => send('POST', path);
+export const upload = <T = null>(method: string, path: string, body: Blob) =>
+  request<T>(path, { method, headers: { 'X-CS-Analyzer': '1' }, body });
 
 /** Tarefa de IA: consulta de novo enquanto ela roda. */
 export function useAiTask<T extends AiTask>(path: string, version: unknown) {

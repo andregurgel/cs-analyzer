@@ -1,10 +1,11 @@
-import { Bomb, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Skull } from 'lucide-react';
+import { BookmarkPlus, Bomb, ChevronLeft, ChevronRight, Pause, Play, RotateCcw, Skull } from 'lucide-react';
 import { useEffect, useMemo, useRef, useState } from 'react';
 import { ErrorAlert, Panel, SelectField, ToggleField, type Option } from '@/components/common';
 import { Button } from '@/components/ui/button';
 import { Skeleton } from '@/components/ui/skeleton';
-import { useApi, type MatchDetail, type RadarScale, type Replay, type Side } from '@/lib/api';
+import { send, useApi, type MatchDetail, type RadarScale, type Replay, type Side } from '@/lib/api';
 import { clock, weapon } from '@/lib/format';
+import { howToThrow, NADE_LABEL } from '@/lib/grenades';
 import { cn } from '@/lib/utils';
 
 type Round = MatchDetail['rounds'][number];
@@ -340,7 +341,63 @@ const SPEEDS: Option[] = [['0.5', '0,5×'], ['1', '1×'], ['2', '2×'], ['4', '4
 const LEVELS: Option[] = [['auto', 'Automático'], ['upper', 'Superior'], ['lower', 'Inferior']];
 const VIEWS: Option[] = [['all', 'Mapa todo'], ['me', 'Seguir você']];
 
-function Player(props: { r: Replay; round: Round; map: string; scale: RadarScale; meId: string; focus: number | null }) {
+/** Granadas da rodada: ver o arremesso e guardar no acervo. */
+function Nades(props: { r: Replay; matchId: string; me: number; onShow: (tick: number) => void }) {
+  const { r, me } = props;
+  const [who, setWho] = useState(me >= 0 ? 'me' : 'all');
+  const [problem, setProblem] = useState('');
+  const found = r.nades
+    .map((n, index) => ({ ...n, index, tick: n.path[0][0] }))
+    .filter((n) => who === 'all' || n.thrower === me)
+    .sort((a, b) => a.tick - b.tick);
+  const save = (nade: number) =>
+    send<{ id: number }>('POST', '/api/grenades/from-replay', { match_id: props.matchId, round: r.num, nade }).then(
+      ({ id }) => (location.hash = `#/granadas/${id}/editar`),
+      (e: Error) => setProblem(e.message),
+    );
+  return (
+    <section>
+      <h3 className="mb-1.5 text-xs text-muted-foreground">Granadas da rodada</h3>
+      {me >= 0 && (
+        <ToggleField label="De quem" value={who} onChange={setWho} options={[['me', 'Suas'], ['all', 'Todas']]} />
+      )}
+      {problem && <ErrorAlert>{problem}</ErrorAlert>}
+      {!found.length && <p className="mt-2 text-sm text-muted-foreground">Nenhuma granada.</p>}
+      <ul className="mt-2 max-h-80 space-y-1 overflow-y-auto">
+        {found.map((n) => (
+          <li key={n.index} className="flex items-center gap-1">
+            <button
+              type="button"
+              onClick={() => props.onShow(n.tick)}
+              className="min-w-0 flex-1 rounded-md px-2 py-1.5 text-left text-sm outline-none hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring"
+            >
+              <span className="text-muted-foreground tabular-nums">
+                {clock(Math.max(0, (n.tick - r.freeze_end) / r.rate))}
+              </span>{' '}
+              <span className="font-medium">{NADE_LABEL[n.type] ?? n.type}</span>
+              {who === 'all' && n.thrower !== null && (
+                <span style={{ color: TEAM[r.players[n.thrower].side] }}> {r.players[n.thrower].name}</span>
+              )}
+              {n.throw && <span className="block text-xs text-muted-foreground">{howToThrow(n.throw)}</span>}
+            </button>
+            {n.throw && (
+              <Button variant="ghost" size="icon" onClick={() => save(n.index)} aria-label="Salvar no acervo" title="Salvar no acervo">
+                <BookmarkPlus />
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+      {!!found.length && found.every((n) => !n.throw) && (
+        <p className="mt-2 text-xs text-muted-foreground">
+          Sem os dados do arremesso para salvar: a partida ainda está sendo reprocessada ou a demo foi apagada.
+        </p>
+      )}
+    </section>
+  );
+}
+
+function Player(props: { matchId: string; r: Replay; round: Round; map: string; scale: RadarScale; meId: string; focus: number | null }) {
   const { r, round, scale } = props;
   const moments = useMemo(() => momentsOf(round), [round]);
   const me = r.players.findIndex((p) => p.id === props.meId);
@@ -495,6 +552,7 @@ function Player(props: { r: Replay; round: Round; map: string; scale: RadarScale
             ))}
           </ul>
         </section>
+        <Nades r={r} matchId={props.matchId} me={me} onShow={show} />
         <Team {...{ r, states, me, tick }} side={side} title="Seu time" />
         <Team {...{ r, states, me, tick }} side={side === 'CT' ? 'T' : 'CT'} title="Adversários" />
       </div>
@@ -553,6 +611,7 @@ export function ReplayPanel(props: {
         ) : (
           <Player
             key={`${focus.round}/${focus.n}`}
+            matchId={data.info.id}
             r={replay}
             round={round}
             map={data.info.map}

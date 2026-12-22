@@ -31,7 +31,7 @@ FRONTEND_DIST = _ROOT / "frontend" / "dist"
 os.environ.setdefault("AWPY_DATA_DIR", str(DATA_DIR / "awpy-data"))
 
 STEAM_ID_BASE = 76561197960265728
-REPLAYS_SUBDIR = "steamapps/common/Counter-Strike Global Offensive/game/csgo/replays"
+GAME_SUBDIR = "steamapps/common/Counter-Strike Global Offensive/game/csgo"
 
 
 def _steam_registry(subkey: str, name: str):
@@ -48,8 +48,13 @@ def active_steam_id() -> int | None:
     return STEAM_ID_BASE + account if account else None
 
 
-def replays_dir() -> Path | None:
-    """Pasta onde o CS2 salva as demos baixadas dentro do jogo."""
+def steam_exe() -> Path | None:
+    exe = _steam_registry("", "SteamExe")
+    return Path(exe) if exe and Path(exe).is_file() else None
+
+
+def _game_folder(name: str) -> Path | None:
+    """Subpasta do CS2, em qualquer biblioteca da Steam."""
     steam = _steam_registry("", "SteamPath")
     if not steam:
         return None
@@ -59,4 +64,13 @@ def replays_dir() -> Path | None:
         libraries += [p.replace("\\\\", "\\") for p in re.findall(r'"path"\s+"([^"]+)"', vdf)]
     except OSError:
         pass
-    return next((p for lib in libraries if (p := Path(lib) / REPLAYS_SUBDIR).is_dir()), None)
+    return next((p for lib in libraries if (p := Path(lib) / GAME_SUBDIR / name).is_dir()), None)
+
+
+def replays_dir() -> Path | None:
+    """Onde o CS2 salva as demos baixadas dentro do jogo."""
+    return _game_folder("replays")
+
+
+def cfg_dir() -> Path | None:
+    return _game_folder("cfg")

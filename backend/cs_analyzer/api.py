@@ -5,15 +5,16 @@ from collections import Counter, defaultdict
 from contextlib import asynccontextmanager
 from functools import lru_cache
 
-from fastapi import Depends, FastAPI, Header, HTTPException, Query
+from fastapi import Depends, FastAPI, HTTPException, Query
 from fastapi.responses import FileResponse, JSONResponse, PlainTextResponse, Response
 from fastapi.staticfiles import StaticFiles
 from pydantic import BaseModel, Field
 from starlette.middleware.trustedhost import TrustedHostMiddleware
 
-from . import __version__, config, db, diagnostics, goals, insights, jobs, review, updates
+from . import __version__, config, db, diagnostics, goals, insights, jobs, lineups, places, practice, review, updates
 from .ai import service
 from .analysis.mistakes import KINDS
+from .deps import local_action
 from .ai.providers import AIError
 
 from awpy import data as awpy_data
@@ -22,6 +23,7 @@ from awpy import data as awpy_data
 @asynccontextmanager
 async def lifespan(_: FastAPI):
     jobs.startup()
+    practice.cleanup()
     yield
     jobs.shutdown()
 
@@ -29,16 +31,12 @@ async def lifespan(_: FastAPI):
 app = FastAPI(title="CS Analyzer", lifespan=lifespan)
 # Sem login: só aceita o próprio computador e recusa ações disparadas por outros sites.
 app.add_middleware(TrustedHostMiddleware, allowed_hosts=["127.0.0.1", "localhost"])
+app.include_router(lineups.router)
 
 
 @app.exception_handler(AIError)
 def ai_error(_, exc: AIError):
     return JSONResponse({"detail": str(exc)}, 400)
-
-
-def local_action(x_cs_analyzer: str | None = Header(None)) -> None:
-    if not x_cs_analyzer:
-        raise HTTPException(403, "Cabeçalho X-CS-Analyzer ausente.")
 
 
 def steam_id() -> int | None:
@@ -555,6 +553,20 @@ def positions(
             }  # fmt: skip
         )
     return {"matches": len(ids), "has_lower": limit is not None, "points": points}
+
+
+@app.get("/api/maps/{name}")
+def map_scale(name: str):
+    return _radar_scale(name)
+
+
+@app.get("/api/maps/{name}/place")
+def map_place(name: str, x: float, y: float, z: float | None = None, level: str = "upper"):
+    """Nome do lugar marcado no mapa; null quando o jogo não tem nome para ele."""
+    try:
+        return {"name": places.find(name, x, y, z, level, _lower_limit(name))}
+    except (OSError, RuntimeError, ValueError) as exc:
+        raise HTTPException(502, "Não foi possível baixar os nomes dos lugares.") from exc
 
 
 @app.get("/api/radar/{name}/{level}")

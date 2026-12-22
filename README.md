@@ -72,6 +72,14 @@ ele pode ser bloqueado sem opção de continuar; a solução é assinar o instal
 O app instalado compara a versão dele com as Releases, mostra o aviso e oferece o download. Quem instala é a
 pessoa: o arquivo passa pelas verificações do Windows. Rascunhos e pré-lançamentos são ignorados.
 
+## Granadas e treino
+
+O acervo fica no banco local, com os prints. **Treinar** abre o CS2 pela Steam e mostra o comando
+`exec cs_analyzer_treino`, que carrega o mapa em um servidor local quando colado no console do menu. Para isso, grava dois
+arquivos na pasta `cfg` do jogo: `cs_analyzer_treino.cfg` e `gamemode_casual_server.cfg`, este lido pelo CS2 ao
+carregar mapas no modo Casual local. O app apaga os dois quando é aberto com o jogo fechado e nunca substitui arquivos
+seus com esses nomes. O mapa não carrega sozinho na abertura porque, assim, o jogador ficava preso no lugar.
+
 ## Onde ficam os dados
 
 `%LOCALAPPDATA%\cs-analyzer`: demos (200 a 350 MB cada), banco SQLite, radares e ambiente Python.

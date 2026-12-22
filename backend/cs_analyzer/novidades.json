@@ -2,6 +2,18 @@
   "repositorio": "andregurgel/cs-analyzer",
   "versoes": [
     {
+      "versao": "1.4.0",
+      "data": "2026-12-22",
+      "itens": [
+        "Granadas: acervo pessoal com prints, vídeo, posição e como jogar (botão, movimento e pulo).",
+        "Mapa interativo: marque de onde a granada sai e onde cai, com o nome do lugar preenchido sozinho, e veja todas de uma vez.",
+        "Execuções: granadas que saem juntas, na ordem, para consultar durante a partida. Crie e edite as granadas ali mesmo.",
+        "No Replay 2D, salve no acervo qualquer granada da partida, já com posição e jeito de jogar.",
+        "Botão Treinar: abre o CS2 e dá o comando que carrega o mapa em um servidor local.",
+        "Exporte e importe o acervo para trocar granadas com amigos."
+      ]
+    },
+    {
       "versao": "1.3.0",
       "data": "2026-12-22",
       "itens": [

@@ -96,7 +96,7 @@ def build(match: MatchData) -> dict[int, dict]:
             "nades": [
                 {
                     "type": n["type"], "side": n["side"], "path": n["path"],
-                    "thrower": index.get(n.get("thrower")),
+                    "thrower": index.get(n.get("thrower")), "throw": n.get("throw"),
                 }
                 for n in match.nades
                 if first <= n["path"][0][0] <= stop
