@@ -1,0 +1,4 @@
+-r requirements.txt
+grpcio-tools==1.86.1
+httpx==0.29.0
+pytest==9.2.0

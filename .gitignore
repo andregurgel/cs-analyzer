@@ -1,0 +1,9 @@
+node_modules/
+dist/
+LICENCAS.txt
+__pycache__/
+.pytest_cache/
+*.tsbuildinfo
+*.dem
+*.dem.info
+*.db

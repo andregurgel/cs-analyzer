@@ -1,0 +1,40 @@
+// Subconjunto de cstrike15_gcmessages.proto (SteamDatabase/Protobufs).
+// Campos desconhecidos são ignorados na leitura.
+syntax = "proto2";
+package cs_analyzer;
+
+message MatchList { repeated MatchInfo matches = 4; }
+
+message MatchInfo {
+  optional uint64 matchid = 1;
+  optional uint32 matchtime = 2;
+  optional WatchableMatchInfo watchablematchinfo = 3;
+  optional RoundStats roundstats_legacy = 4;
+  repeated RoundStats roundstatsall = 5;
+}
+
+message WatchableMatchInfo {
+  optional uint32 server_ip = 1;
+  optional uint32 tv_port = 2;
+  optional uint32 game_type = 8;
+  optional string game_mapgroup = 9;
+  optional string game_map = 10;
+}
+
+message Reservation {
+  repeated uint32 account_ids = 1;
+  optional uint32 game_type = 2;
+}
+
+message RoundStats {
+  optional uint64 reservationid = 1;
+  optional Reservation reservation = 2;
+  optional string map = 3; // na última rodada, contém a URL da demo
+  repeated int32 kills = 5;
+  repeated int32 assists = 6;
+  repeated int32 deaths = 7;
+  repeated int32 team_scores = 12;
+  optional int32 match_duration = 15;
+  optional bool b_switched_teams = 27;
+  optional uint32 max_rounds = 31;
+}

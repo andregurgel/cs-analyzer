@@ -1,0 +1,49 @@
+{
+  "repositorio": "andregurgel/cs-analyzer",
+  "versoes": [
+    {
+      "versao": "1.3.0",
+      "data": "2026-12-22",
+      "itens": [
+        "Tela Novidades, com o que mudou em cada versão.",
+        "Aviso quando sai uma versão nova, com o link para baixar."
+      ]
+    },
+    {
+      "versao": "1.2.0",
+      "data": "2026-12-22",
+      "itens": [
+        "Metas: escolha até 3 erros para corrigir e veja se cumpriu em cada partida nova.",
+        "Sincronização automática ao abrir. Com o CS2 aberto, o app avisa e não sincroniza.",
+        "Opção de guardar só as demos mais recentes para liberar espaço.",
+        "Botão Copiar diagnóstico, sem dados pessoais, para pedir ajuda."
+      ]
+    },
+    {
+      "versao": "1.1.1",
+      "data": "2026-12-22",
+      "itens": [
+        "Corrige o erro \"Não foi possível baixar o boiler-writter do GitHub\": ele agora vem no instalador.",
+        "Corrige falhas de certificado ao baixar os mapas de radar."
+      ]
+    },
+    {
+      "versao": "1.1.0",
+      "data": "2026-12-22",
+      "itens": [
+        "Treinador IA: analisa a partida, cita os lances e sugere um foco. Opcional.",
+        "Resumo da evolução feito pela IA a partir de 3 partidas analisadas.",
+        "Tela de Configurações."
+      ]
+    },
+    {
+      "versao": "1.0.0",
+      "data": "2026-12-22",
+      "itens": [
+        "Sincronização das partidas Premier pela Steam aberta.",
+        "Estatísticas, dicas e revisão dos erros de cada partida.",
+        "Replay 2D e mapas com suas kills e mortes."
+      ]
+    }
+  ]
+}
